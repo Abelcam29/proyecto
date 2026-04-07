@@ -1,65 +1,173 @@
-import Image from "next/image";
+'use client';
+
+import { useEffect, useState } from 'react';
+import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from 'firebase/firestore';
+import { db } from '../firebase/firebase.config';
+
+type Employee = {
+  id: string;
+  nombre: string;
+  puesto: string;
+  departamento: string;
+  salario: number;
+};
 
 export default function Home() {
+  const [nombre, setNombre] = useState('');
+  const [puesto, setPuesto] = useState('');
+  const [departamento, setDepartamento] = useState('');
+  const [salario, setSalario] = useState('');
+  const [employees, setEmployees] = useState<Employee[]>([]);
+
+  const fetchEmployees = async () => {
+    const snapshot = await getDocs(collection(db, 'employees'));
+    setEmployees(
+      snapshot.docs.map((employeeDoc) => {
+        const data = employeeDoc.data();
+        return {
+          id: employeeDoc.id,
+          nombre: String(data.nombre ?? ''),
+          puesto: String(data.puesto ?? ''),
+          departamento: String(data.departamento ?? ''),
+          salario: Number(data.salario ?? 0),
+        };
+      })
+    );
+  };
+
+  useEffect(() => {
+    fetchEmployees();
+  }, []);
+
+  const resetForm = () => {
+    setNombre('');
+    setPuesto('');
+    setDepartamento('');
+    setSalario('');
+  };
+
+  const handleAddEmployee = async () => {
+    const parsedSalary = Number(salario);
+    if (!nombre.trim() || !puesto.trim() || !departamento.trim() || Number.isNaN(parsedSalary)) {
+      return;
+    }
+
+    await addDoc(collection(db, 'employees'), {
+      nombre: nombre.trim(),
+      puesto: puesto.trim(),
+      departamento: departamento.trim(),
+      salario: parsedSalary,
+    });
+
+    resetForm();
+    fetchEmployees();
+  };
+
+  const handleDeleteEmployee = async (id: string) => {
+    if (!id) return;
+    await deleteDoc(doc(db, 'employees', id));
+    fetchEmployees();
+  };
+
+  const handleEditEmployee = async (employee: Employee) => {
+    const nuevoNombre = window.prompt('Nuevo nombre', employee.nombre);
+    if (!nuevoNombre?.trim()) return;
+
+    const nuevoPuesto = window.prompt('Nuevo puesto', employee.puesto);
+    if (!nuevoPuesto?.trim()) return;
+
+    const nuevoDepartamento = window.prompt('Nuevo departamento', employee.departamento);
+    if (!nuevoDepartamento?.trim()) return;
+
+    const nuevoSalarioTexto = window.prompt('Nuevo salario', String(employee.salario));
+    const nuevoSalario = Number(nuevoSalarioTexto);
+    if (Number.isNaN(nuevoSalario)) return;
+
+    await updateDoc(doc(db, 'employees', employee.id), {
+      nombre: nuevoNombre.trim(),
+      puesto: nuevoPuesto.trim(),
+      departamento: nuevoDepartamento.trim(),
+      salario: nuevoSalario,
+    });
+
+    fetchEmployees();
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="font-sans min-h-screen p-8 sm:p-20">
+      <h1 className="text-3xl font-bold mb-6">Tabla de Empleados</h1>
+
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-2 mb-6">
+        <input
+          type="text"
+          className="border-2 px-2 py-1"
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+          placeholder="Nombre"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        <input
+          type="text"
+          className="border-2 px-2 py-1"
+          value={puesto}
+          onChange={(e) => setPuesto(e.target.value)}
+          placeholder="Puesto"
+        />
+        <input
+          type="text"
+          className="border-2 px-2 py-1"
+          value={departamento}
+          onChange={(e) => setDepartamento(e.target.value)}
+          placeholder="Departamento"
+        />
+        <input
+          type="number"
+          className="border-2 px-2 py-1"
+          value={salario}
+          onChange={(e) => setSalario(e.target.value)}
+          placeholder="Salario"
+        />
+        <button className="border p-2" onClick={handleAddEmployee}>
+          Agregar
+        </button>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse border border-gray-300">
+          <thead>
+            <tr className="bg-gray-100">
+              <th className="border border-gray-300 px-3 py-2 text-left">Nombre</th>
+              <th className="border border-gray-300 px-3 py-2 text-left">Puesto</th>
+              <th className="border border-gray-300 px-3 py-2 text-left">Departamento</th>
+              <th className="border border-gray-300 px-3 py-2 text-left">Salario</th>
+              <th className="border border-gray-300 px-3 py-2 text-left">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {employees.map((employee) => (
+              <tr key={employee.id}>
+                <td className="border border-gray-300 px-3 py-2">{employee.nombre}</td>
+                <td className="border border-gray-300 px-3 py-2">{employee.puesto}</td>
+                <td className="border border-gray-300 px-3 py-2">{employee.departamento}</td>
+                <td className="border border-gray-300 px-3 py-2">{employee.salario}</td>
+                <td className="border border-gray-300 px-3 py-2 flex gap-2">
+                  <button
+                    className="p-2 border bg-yellow-500 text-white cursor-pointer"
+                    onClick={() => handleEditEmployee(employee)}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    className="p-2 border bg-red-500 text-white cursor-pointer"
+                    onClick={() => handleDeleteEmployee(employee.id)}
+                  >
+                    Eliminar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
